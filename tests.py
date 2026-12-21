@@ -1,4 +1,4 @@
-"""Independent small checks plus malformed-certificate rejection tests."""
+"""Small checks that do not go through the C++ reader, plus malformed-certificate rejection tests."""
 from math import gcd,isqrt
 from pathlib import Path
 import subprocess,sys,tempfile
@@ -34,6 +34,34 @@ check(len(files)==int(header[-1])+1 and len(files)>2,"test inputs")
 L=10**23
 B=104*10**21
 check(header[1:3]==[str(L),str(B)],"base endpoints")
+# Every fallback row (n, k, d) is re-checked here against the criterion proved in Lean as
+# Barrier.reject: d | n-k, d^2 < n-k and k+3 <= 2*tau(d) imply `not Good n`. Divisor counts
+# come from trial division in Python, not from the C++ programs.
+def tau(x):
+    r=1
+    p=2
+    while p*p<=x:
+        e=0
+        while x%p==0:
+            x//=p
+            e+=1
+        r*=e+1
+        p+=1 if p==2 else 2
+    return r*(2 if x>1 else 1)
+cache={}
+def row_ok(n,k,d):
+    if not (L<n<=B and n%360360==0 and 0<k<n and d>0 and (n-k)%d==0 and d*d<n-k):
+        return False
+    if d not in cache:
+        cache[d]=tau(d)
+    return k+3<=2*cache[d]
+rows=[tuple(map(int,line.split())) for line in files[1:]]
+check(all(row_ok(*r) for r in rows),"fallback rows against Barrier.reject")
+check(len({r[0] for r in rows})==len(rows),"distinct fallback rows")
+n0,k0,d0=rows[0]
+check(not row_ok(n0,k0,d0+1),"corrupt divisor control")
+check(not row_ok(n0,2*cache[d0]-2,d0),"corrupt offset control")
+print("fallback rows",len(rows),"with",len(cache),"distinct divisors re-validated in Python",flush=True)
 # Run all failures through the actual certificate reader.
 def change(s,j,v):
     a=s.split()

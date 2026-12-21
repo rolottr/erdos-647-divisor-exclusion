@@ -20,7 +20,7 @@ project:
     2 * tau(d) <= tau(m) for d | m and d^2 < m, the divisor rejection criterion,
     the controls Good 24 and not Good 25, and the interval reduction. The
     repository also excludes all 4 * 10^21 integers of (10^23, 1.04 * 10^23] with
-    two independent C++20 programs; that computation is outside the Lean kernel
+    two C++20 programs with different algorithms by the same author; that computation is outside the Lean kernel
     and is not a theorem of this entry. Nothing here verifies (24, 10^23], which
     is covered only by earlier computational work of others.
   authors:
@@ -219,10 +219,11 @@ review:
     - "Gemini (blind mathematical review, blind C++ boundary and overflow audit, blind Lean statement-fidelity audit)"
     - "Codex (proof development and self-review)"
   notes: >-
-    Independent blind mathematical review (no objection found), independent
-    blind C++ algorithm, overflow and boundary audit (no objection found), and
-    an independent blind Lean upstream-statement fidelity and non-vacuity audit
-    (pass) are recorded for version 0.1.0. Mechanical checks: leanchecker
+    Blind reviews by another model family, run inside the author's own pipeline
+    and not outside reviews, are recorded for version 0.1.0: a blind
+    mathematical review (no objection found), a blind C++ algorithm, overflow
+    and boundary audit (no objection found), and a blind Lean upstream-statement
+    fidelity and non-vacuity audit (pass). Mechanical checks: leanchecker
     kernel replay of every local module, the out-of-band axiom audit of all 14
     public theorems, the Python negative tests and the deterministic C++ replay.
     The version 0.2.0 port to Lean v4.37.0 and the Challenge/Solution pair were

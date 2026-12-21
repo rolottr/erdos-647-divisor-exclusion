@@ -9,7 +9,7 @@
    - The interval reduction (`Barrier.interval`) and exact transfer equivalence (`Barrier.transfer`) matching `Erdos647.erdos_647` verbatim from [`google-deepmind/formal-conjectures`](https://github.com/google-deepmind/formal-conjectures/blob/ecc6eb8fff91580c0a16ad135adae1d1323b2c35/FormalConjectures/ErdosProblems/647.lean) at commit `ecc6eb8fff91580c0a16ad135adae1d1323b2c35`.
    - Kernel-checked exclusions (`by decide +kernel`) for both $10^9$-wide endpoint intervals: $(10^{23}, 10^{23} + 10^9]$ (`Barrier.leftEnd`) and $(1.04 \times 10^{23} - 10^9, 1.04 \times 10^{23}]$ (`Barrier.rightEnd`).
 2. **Dual-C++20 computationally verified outside the Lean kernel (`search.cpp`, `check.cpp`, `certificate.txt`, `tests.py`):**
-   - Two independent C++20 implementations exhaustively exclude all $4 \times 10^{21}$ integers in $(10^{23}, 1.04 \times 10^{23}]$ using only the divisor exclusion criterion proven in `Barrier.reject`.
+   - Two C++20 implementations with different algorithms, written by the same author, exhaustively exclude all $4 \times 10^{21}$ integers in $(10^{23}, 1.04 \times 10^{23}]$ using only the divisor exclusion criterion proven in `Barrier.reject`.
    - Across all $473{,}650$ surviving residue classes modulo $M = 57{,}761{,}421{,}157{,}440$ ($32{,}800{,}439{,}498{,}117$ candidate multiples of $M$ in the interval and $38{,}417{,}457$ post-single-prime-sieve positions), every position is excluded either by an explicit multi-prime divisor product or by one of the $79{,}816$ explicit fallback certificates `(n, k, d)` stored in `certificate.txt`, leaving **zero** unresolved integers.
 
 The interval claim $(10^{23}, 1.04 \times 10^{23}]$ stands on its own without any assumption on $n \le 10^{23}$. Connecting it continuously down to $n = 24$ depends externally on prior computational exclusions up to $10^{23}$ (in particular Tomimizu Sota's exclusion of $(1.25 \times 10^{22}, 10^{23}]$ and Cairn Commons claim C-150 up to $1.25 \times 10^{22}$), which are not re-verified in this repository.
@@ -54,11 +54,11 @@ The four headline theorems are declared in `Solution.lean` under their public na
 
 ## What is dual-C++20 verified outside the Lean kernel
 
-No Lean theorem executes the full $(10^{23}, 1.04 \times 10^{23}]$ scan. Instead, `Proof.md` documents the exact mathematical reduction, residue partition, sieve arithmetic, and 128-bit/64-bit integer overflow bounds, and two independent C++20 programs verify the entire interval using only the `Barrier.reject` divisor criterion:
+No Lean theorem executes the full $(10^{23}, 1.04 \times 10^{23}]$ scan. Instead, `Proof.md` documents the exact mathematical reduction, residue partition, sieve arithmetic, and 128-bit/64-bit integer overflow bounds, and two C++20 programs with different algorithms, written by the same author, verify the entire interval using only the `Barrier.reject` divisor criterion:
 
 - **`search.cpp` (exhaustive producer):** lifts $W = 360{,}360$ in prime-factor order $(2, 2, 2, 3, 17, 19, 23, 29, 31)$ to $M = 57{,}761{,}421{,}157{,}440$, packs primes $43 \dots 251$ relative to $Q = 37 \cdot 41$ in byte-aligned little-endian bitmasks, runs the multi-prime tail pass over primes $37 \dots 1021$ for $k \le 120$, searches fallback divisor certificates up to $k \le 1200$ and $D = 3 \times 10^{11}$, and emits `certificate.txt`.
-- **`check.cpp` (independent deterministic replay):** independently checks all $360{,}359$ nonzero residues mod $360{,}360$, lifts in a distinct prime order $(2, 3, 2, 2, 19, 17, 29, 23, 31)$ to $M$, packs primes $41, 47 \dots 239$ relative to $Q = 37 \cdot 43$ in 64-bit word tables, independently re-validates every multi-prime divisor certificate by trial division and direct remainder, pre-validates every explicit fallback certificate in `certificate.txt` against `low < n <= high`, `360360 | n`, `d^2 < n - k`, and `2 * tau(d) >= k + 3`, consumes each fallback certificate **exactly once**, and enforces exact agreement on all header totals.
-- **`tests.py`:** runs independent Python divisor/shift/boundary checks for $n \le 4096$ and $1 \le n \le 1024$, verifies `certificate.txt` structure, and runs 10 negative/malformed-certificate tests against the compiled `check` binary (endpoint tampering, row omission, duplicate rows, extra rows, and corrupted fields).
+- **`check.cpp` (deterministic replay by a second algorithm):** checks all $360{,}359$ nonzero residues mod $360{,}360$ by its own route, lifts in a distinct prime order $(2, 3, 2, 2, 19, 17, 29, 23, 31)$ to $M$, packs primes $41, 47 \dots 239$ relative to $Q = 37 \cdot 43$ in 64-bit word tables, independently re-validates every multi-prime divisor certificate by trial division and direct remainder, pre-validates every explicit fallback certificate in `certificate.txt` against `low < n <= high`, `360360 | n`, `d^2 < n - k`, and `2 * tau(d) >= k + 3`, consumes each fallback certificate **exactly once**, and enforces exact agreement on all header totals.
+- **`tests.py`:** runs Python divisor/shift/boundary checks for $n \le 4096$ and $1 \le n \le 1024$ that do not use the C++ code; since 21 December 2026 it also re-validates every one of the $79{,}816$ fallback rows of `certificate.txt` in Python against the criterion proved in Lean as `Barrier.reject` ($d \mid n - k$, $d^2 < n - k$, $k + 3 \le 2\tau(d)$, with $\tau(d)$ by trial division), checks that the rows have distinct $n$, and includes two corrupted-row controls; it verifies the `certificate.txt` structure and runs 10 negative/malformed-certificate tests against the compiled `check` binary (endpoint tampering, row omission, duplicate rows, extra rows, and corrupted fields).
 
 ### Scan summary (`certificate.txt` header)
 
@@ -75,6 +75,24 @@ No Lean theorem executes the full $(10^{23}, 1.04 \times 10^{23}]$ scan. Instead
 
 **Trusted base for the full-interval exclusion:** the mathematical exhaustiveness argument in `Proof.md`, both C++20 implementations (`search.cpp`, `check.cpp`), the GNU C++20 compiler and standard library, and the 64-bit little-endian Linux hardware that executed the binaries.
 
+### What is cross-checked by a second implementation, and what is not (21 December 2026)
+
+The two C++20 programs were written by one author (with AI assistance) and share no code, but sharing an author is weaker than an outside check. Part by part:
+
+| Part of the computation | Second implementation? | Checked from outside? |
+|---|---|---|
+| Residue classes modulo $M = 57{,}761{,}421{,}157{,}440$ and the $32{,}800{,}439{,}498{,}117$ positions ($360{,}359$ nonzero residues mod $360{,}360$, lifted in two different prime orders) | Yes: `search.cpp` order $(2, 2, 2, 3, 17, 19, 23, 29, 31)$, `check.cpp` order $(2, 3, 2, 2, 19, 17, 29, 23, 31)$ | Yes. The AI-assisted review of [submission euzxdc](https://erdosproblemaday.com/submission/euzxdc) (21 December 2026) recomputed $473{,}650$ surviving classes and the position total with its own C++ code, in a third prime order |
+| The $79{,}816$ fallback certificates `(n, k, d)` in `certificate.txt` | Yes: `check.cpp` validates each row when it loads the table (trial division for $\tau(d)$, direct remainder) | Yes, twice: the same review re-validated all rows with its own Python (sympy factorisation), and `tests.py` in this repository now does the same in standard-library Python |
+| **The single-prime sieve stage** (the bitmask tables for primes $37 \dots 1021$; the $38{,}417{,}457$ positions that survive it and the sum of $n - L$ over them) | **Only between the two programs of the same author.** `check.cpp` recomputes the survivor count and the sum and compares them with the header of `certificate.txt` | **No.** The review did not write a third implementation of this stage, and none exists in this repository; this stage rests on the author's code and on `Proof.md` |
+| Regeneration of `certificate.txt` by `search.cpp` | `check.cpp` replays the table by a different algorithm; regeneration itself is by `search.cpp` alone | The review did not rerun `search.cpp`; a dated replay is recorded under *How to verify* |
+| Multi-prime divisor products that exclude positions without a fallback row | Recomputed by `check.cpp` through its own 64-bit word tables | Not separately; it is part of the same replay and shares the sieve stage above |
+
+Dependencies, stated plainly:
+
+- **Inside Lean:** `Barrier.lean`, `Ends.lean`, `Solution.lean` depend only on the pinned Lean `v4.37.0` / Mathlib `b19a33db` and on the kernel. `Ends.lean` is generated by `gen_ends.py`, which is untrusted; soundness rests on the kernel evaluating the packed certificates.
+- **Outside Lean:** the exclusion of the interior of $(10^{23}, 1.04 \times 10^{23}]$ rests on `Proof.md`, on the two C++20 programs (including the sieve stage above), on `certificate.txt`, and on the compiler and hardware that ran them. `Barrier.transfer` keeps this as the explicit hypothesis `Covered (10^23) hi`.
+- **Other people's computations:** connecting the interval down to $n = 24$ uses the reported exclusions of $(24, 1.25 \times 10^{22}]$ (Cairn Commons claim C-150 / Ruiz Hortal) and $(1.25 \times 10^{22}, 10^{23}]$ (Sota). Neither is re-verified or re-run here.
+
 ## Evidence
 
 | Component | Checked by | Settles |
@@ -82,7 +100,7 @@ No Lean theorem executes the full $(10^{23}, 1.04 \times 10^{23}]$ scan. Instead
 | `Barrier.shifts`, `Barrier.lower`, `Barrier.reject`, `Barrier.boundary`, `Barrier.next`, `Barrier.interval`, `Barrier.wheel_thm`, `Barrier.transfer_thm` (`Barrier.lean`) | Lean 4 kernel (`lake build` + `leanchecker` + `audit/lean_gate.py`) | Exact structural lemmas and upstream transfer matching `Erdos647.erdos_647` verbatim at `ecc6eb8f` |
 | `Barrier.leftEnd_thm`, `Barrier.rightEnd_thm` (`Ends.lean`) | Lean 4 kernel (`by decide +kernel` + `leanchecker` + `audit/lean_gate.py`) | Unconditional exclusion of $(10^{23}, 10^{23} + 10^9]$ and $(1.04 \times 10^{23} - 10^9, 1.04 \times 10^{23}]$ |
 | `Barrier.wheel`, `Barrier.transfer`, `Barrier.leftEnd`, `Barrier.rightEnd` (`Solution.lean`) | Lean 4 kernel + Palomar's Comparator (statement identity with `Challenge.lean`) | The four headline theorems under their public names, with exactly the `Challenge.lean` statements |
-| Full interval $(10^{23}, 1.04 \times 10^{23}]$ | Dual independent C++20 (`search.cpp`, `check.cpp`) + `certificate.txt` + `tests.py` | Computational exclusion of all $4 \times 10^{21}$ integers in $(10^{23}, 1.04 \times 10^{23}]$ |
+| Full interval $(10^{23}, 1.04 \times 10^{23}]$ | Two C++20 programs with different algorithms, same author (`search.cpp`, `check.cpp`) + `certificate.txt` + `tests.py`; the sieve stage has no third implementation | Computational exclusion of all $4 \times 10^{21}$ integers in $(10^{23}, 1.04 \times 10^{23}]$ |
 
 ## What is not claimed
 
@@ -145,9 +163,9 @@ Or pass `--full-replay` to `verify.sh` to run the full C++ replay as part of the
 bash verify.sh --full-replay
 ```
 
-### Independent regeneration of `certificate.txt` from scratch
+### Regeneration of `certificate.txt` from scratch
 
-To independently regenerate `certificate.txt` without reading any input table and compare byte-for-byte:
+To regenerate `certificate.txt` without reading any input table and compare byte-for-byte (the commands are the same for an outside checker; `search.cpp` and `check.cpp` are the author's programs, so this regenerates the table but is not a third implementation):
 
 ```sh
 g++ -std=c++20 -O3 -march=native -mprefer-vector-width=512 search.cpp -o search
@@ -156,6 +174,8 @@ tail -n 1 rows.log > rebuilt.txt
 cat extra.txt >> rebuilt.txt
 cmp certificate.txt rebuilt.txt
 ```
+
+Dated replay (21 December 2026, on the author's compute host: one core, GCC 13.3, the flags above): `search.cpp` regenerated `certificate.txt` byte for byte (SHA-256 `c283594bd201d50e8e6929df09393280cd24c47dbbac307d3020aed30079aa57`) in 616 s, and `./check certificate.txt` completed all $473{,}650$ classes in 575 s with the header totals unchanged (`all classes complete`); `./check --self-test` and `python3 -B tests.py ./check` passed. This is a replay of the author's own programs; the AI-assisted review of [submission euzxdc](https://erdosproblemaday.com/submission/euzxdc) (21 December 2026) ran `check.cpp` (79 minutes in a scalar build on a loaded machine), recomputed the residue classes with its own C++ code and the fallback rows with its own Python, and did not rerun `search.cpp` or check the sieve stage.
 
 ## Changes in 0.2.0
 
